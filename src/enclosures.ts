@@ -3,7 +3,11 @@
 // [[primary_media]] HTML (Shared/Article Rendering/ArticleRenderer+Enclosures.swift and
 // ArticleRenderer+PrimaryMedia.swift), at the pinned commit.
 // Keep it line for line with the Swift, so a diff of the two stays easy to review.
-import { significantImageURLs } from "./body-images.ts";
+import {
+	insertingImageAttributes,
+	isPlaceholder,
+	significantImageURLs,
+} from "./body-images.ts";
 import { type Fixture, ThemeError } from "./project.ts";
 
 export const MEDIA = ["image", "audio", "video", "document", "executable"] as const;
@@ -86,7 +90,12 @@ const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "
 const YOUTUBE_FLASH_PLAYER_PATH_PREFIX = "/v/";
 const YOUTUBE_EMBED_URL_PREFIX = "https://www.youtube-nocookie.com/embed/";
 const YOUTUBE_EMBED_PATHS = ["youtube.com/embed/", "youtube-nocookie.com/embed/"];
-const WORDPRESS_SIZE_SUFFIX = /-\d+x\d+(?=\.[A-Za-z0-9]+$)/;
+/** A WordPress resized copy's suffix, as in `heron-1024x683.jpg`, or a large upload's scaled copy, `heron-scaled.jpg`. */
+const WORDPRESS_SIZE_SUFFIX = /-(?:\d+x\d+|scaled)(?=\.[A-Za-z0-9]+$)/;
+/** A high-resolution copy's suffix, as in xkcd's `home_advice_2x.png` or `icon@2x.png`. */
+const HIGH_RESOLUTION_SUFFIX = /[_@]([23])x(?=\.[A-Za-z0-9]+$)/;
+/** A smaller or cropped copy's suffix, as in Hardware & Co's `intel-core-logo_thumb.webp` and `_preview.webp`. */
+const THUMBNAIL_SUFFIX = /_(?:thumb|preview)(?=\.[A-Za-z0-9]+$)/;
 const ENGADGET_LARGE_IMAGE_PREFIX = "l-";
 const ENGADGET_IMAGE_DOMAINS = ["engadget.com"];
 const BRETT_TERPSTRA_IMAGE_DOMAINS = ["brettterpstra.com"];
@@ -313,20 +322,42 @@ function bodyHasSubstackTopImage(imageURL: string, body: string): boolean {
 }
 
 /**
- * The last two path components, lowercased, without a WordPress size suffix, Engadget
- * size prefix, or Brett Terpstra version number and crop marker. Ignores the host and
- * query: resized copies often come through a service.
+ * The last two path components, lowercased, without a WordPress size suffix,
+ * high-resolution suffix, thumbnail suffix, Engadget size prefix, or Brett Terpstra
+ * version number and crop marker. Ignores the host and query: resized copies often come
+ * through a service.
  */
 function imageIdentity(value: string): string | undefined {
 	const components = pathComponents(value);
 	const last = components?.at(-1);
 	if (!components || last === undefined) return undefined;
 	const engadgetName = removingEngadgetImagePrefix(last, value);
-	const name = removingBrettTerpstraImageSuffixes(engadgetName, value).replace(
-		WORDPRESS_SIZE_SUFFIX,
-		"",
-	);
+	const name = removingBrettTerpstraImageSuffixes(engadgetName, value)
+		.replace(WORDPRESS_SIZE_SUFFIX, "")
+		.replace(HIGH_RESOLUTION_SUFFIX, "")
+		.replace(THUMBNAIL_SUFFIX, "");
 	return [...components.slice(0, -1).slice(-1), name].join("/").toLowerCase();
+}
+
+/**
+ * ArticleRenderer.addingHighResolutionSource(_:imageURL:baseURL:): when the article image
+ * is a high-resolution copy of a body image, as in xkcd's `home_advice_2x.png`, the body
+ * image gets it as its srcset, so Retina displays show the sharper copy at the same size.
+ */
+export function addingHighResolutionSource(
+	body: string,
+	imageURL: string | undefined,
+	baseURL?: string,
+): string {
+	const scale = imageURL?.match(HIGH_RESOLUTION_SUFFIX)?.[1];
+	const identity = imageURL === undefined ? undefined : imageIdentity(imageURL);
+	if (imageURL === undefined || scale === undefined || identity === undefined) return body;
+	const bodyImageURL = significantImageURLs(body, baseURL).find(
+		(url) => url !== imageURL && imageIdentity(url) === identity,
+	);
+	if (bodyImageURL === undefined) return body;
+	const srcset = ` srcset="${escapeXML(imageURL)} ${scale}x"`;
+	return insertingImageAttributes(srcset, bodyImageURL, body, baseURL);
 }
 
 /** ArticleRenderer.bodyImageIdentities: for spotting a resized copy of a body image. */
@@ -413,7 +444,8 @@ function isVideo(attachment: Attachment): boolean {
 
 /**
  * The article image, else the first image attachment, else the thumbnail unless it's
- * Blogger's tiny crop; undefined if in the body.
+ * Blogger's tiny crop; undefined if in the body. An image attachment that's a resized
+ * copy of the article image stands in for it, so the enclosures don't show it again.
  */
 function primaryImage(
 	imageLink: string | undefined,
@@ -424,10 +456,8 @@ function primaryImage(
 ): Attachment | undefined {
 	let image: Attachment | undefined;
 	if (imageLink) {
-		image = attachments.find((attachment) => attachment.url === imageLink) ?? {
-			url: imageLink,
-			medium: "image",
-		};
+		image = attachments.find((attachment) => attachment.url === imageLink) ??
+			resizedCopy(imageLink, attachments) ?? { url: imageLink, medium: "image" };
 	} else {
 		image = attachments.find((attachment) => displayMedium(attachment) === "image");
 		if (!image && thumbnailLink && !isBloggerThumbnail(thumbnailLink)) {
@@ -435,6 +465,22 @@ function primaryImage(
 		}
 	}
 	return image && !bodyContains(image.url, body, identities) ? image : undefined;
+}
+
+/**
+ * An image attachment of the same picture at a different size or host, as in Feedbin's
+ * og:image `…-768x432.jpg` and the feed's enclosure `…-850x638.jpg`.
+ */
+function resizedCopy(
+	imageURL: string,
+	attachments: readonly Attachment[],
+): Attachment | undefined {
+	const identity = imageIdentity(imageURL);
+	if (identity === undefined) return undefined;
+	return attachments.find(
+		(attachment) =>
+			displayMedium(attachment) === "image" && imageIdentity(attachment.url) === identity,
+	);
 }
 
 function collapsingWhitespace(value: string): string {
@@ -502,20 +548,31 @@ function primaryMedia(
 }
 
 /**
- * The [[primary_media]] and [[enclosures]] HTML, as articleSubstitutions() builds them.
- * A template without [[primary_media]], or a short untitled post, gets the article image
- * in the enclosures instead; only [[primary_media]] uses the thumbnail as an image.
+ * The [[primary_media]] and [[enclosures]] HTML, and the body, as articleSubstitutions()
+ * builds them. A template without [[primary_media]], or a short untitled post, gets the
+ * article image in the enclosures instead; only [[primary_media]] uses the thumbnail as
+ * an image. Placeholder images are dropped, and a site's placeholder article image drops
+ * the thumbnail too, since a sync service's thumbnail is its crop of the article image.
+ * NetNewsWire also shows a Feedbin article's image instead of its image enclosures;
+ * fixtures have no account, so that case doesn't apply.
  */
 export function articleMediaHTML(
 	article: ArticleMedia,
 	hasPrimaryMedia: boolean,
-): { primaryMedia: string; enclosures: string } {
-	const { imageLink, thumbnailLink, title, body } = article;
+): { primaryMedia: string; enclosures: string; body: string } {
+	const { title, body } = article;
 	const identities = bodyImageIdentities(body, article.baseURL);
-	let attachments = [...article.attachments];
+	let attachments = article.attachments.filter(({ url }) => !isPlaceholder(url));
+	const hasPlaceholderImage = isPlaceholder(article.imageLink ?? "");
+	const imageLink = hasPlaceholderImage ? undefined : article.imageLink;
+	const thumbnailLink = hasPlaceholderImage ? undefined : article.thumbnailLink;
 	const showsPrimaryImage = hasPrimaryMedia && !isShortUntitledPost(title, body);
 	const primary = hasPrimaryMedia
-		? primaryMedia(article, identities, showsPrimaryImage)
+		? primaryMedia(
+				{ ...article, attachments, imageLink, thumbnailLink },
+				identities,
+				showsPrimaryImage,
+			)
 		: undefined;
 	if (primary) attachments = attachments.filter(({ url }) => !primary.urls.has(url));
 	if (!showsPrimaryImage) {
@@ -527,6 +584,7 @@ export function articleMediaHTML(
 	return {
 		primaryMedia: primary?.html ?? "",
 		enclosures: enclosuresHTML(attachments, body, identities, imageLink ?? thumbnailLink),
+		body: addingHighResolutionSource(body, imageLink, article.baseURL),
 	};
 }
 

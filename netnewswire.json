@@ -1,6 +1,6 @@
 {
-	"release": "mac-7.3b9",
-	"commit": "5fc54daa6a5c1372a7f74dfb5c11919559ce7b4b",
+	"release": "mac-7.4b2",
+	"commit": "245e02797fa087bb00e0155b1b0d7263804aa7f9",
 	"files": [
 		{
 			"destination": "LICENSE",
@@ -20,7 +20,7 @@
 		{
 			"destination": "Shared/core.css",
 			"source": "Shared/Article Rendering/core.css",
-			"sha256": "3a1a56fe6e76e9e11b4180399e6d90b702075224fd3da4e678cf627e83939c5b"
+			"sha256": "1ef095df4fba89d5003b9281d4be3868a1a174c4506d3d81b9ae298dc9d95314"
 		},
 		{
 			"destination": "Shared/main.js",
@@ -30,12 +30,12 @@
 		{
 			"destination": "Shared/newsfoot.js",
 			"source": "Shared/Article Rendering/newsfoot.js",
-			"sha256": "8e0a5fd14b2b5e3b57e6d420388afa2999a8df8af56f957c16303834ad53ed61"
+			"sha256": "e2b598bf8392114eacab8659797bcb5efae01ba915275181e563511a7c2aa037"
 		},
 		{
 			"destination": "iOS/main_ios.js",
 			"source": "iOS/Resources/main_ios.js",
-			"sha256": "ab60f228e06b11589aefaac579a5ea42d1ff5ecf43aab44e2eba7679a18d6ef2"
+			"sha256": "99fcaddbbc2db92c4d6a9dae9530c46e38276fbc8de50ee7774dfa3c0f4844a9"
 		},
 		{
 			"destination": "iOS/page.html",

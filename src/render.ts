@@ -567,7 +567,7 @@ function fixtureMapping(
 	// NetNewsWire before these macros ignores attachments and leaves them literal.
 	if (!target.olderNetNewsWire) {
 		const name = `fixtures/${target.fixture}.toml`;
-		const { primaryMedia, enclosures } = articleMediaHTML(
+		const articleMedia = articleMediaHTML(
 			{
 				attachments: fixtureAttachments(fixture, name),
 				...fixtureImages(fixture, name),
@@ -577,10 +577,15 @@ function fixtureMapping(
 			},
 			template.includes("[[primary_media]]"),
 		);
-		mapping.primary_media = offlineEnclosures(primaryMedia, media);
+		mapping.body = offlineMedia(articleMedia.body, media);
+		mapping.primary_media = offlineEnclosures(articleMedia.primaryMedia, media);
 		Object.assign(
 			mapping,
-			placeEnclosures(template, mapping.body, offlineEnclosures(enclosures, media)),
+			placeEnclosures(
+				template,
+				mapping.body,
+				offlineEnclosures(articleMedia.enclosures, media),
+			),
 		);
 	}
 	if (!mapping.avatar_src || fetches(mapping.avatar_src)) {

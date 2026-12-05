@@ -206,11 +206,14 @@ async ({notes = null, plain_links = [], keep_with_word = false, all_converted = 
 			fail(`footnote ${label(marker)}: ${resting.width}x${resting.height} marker became ` +
 				`${opened.width}x${opened.height} when opened`);
 		}
-		const popover = document.querySelector(".newsfoot-footnote-popover");
+		// A closing popover fades out before newsfoot removes it.
+		const popover = document.querySelector(".newsfoot-footnote-popover:not(.is-closing)");
 		const shown = popover ? text(popover) : null;
 		if (shown !== note) fail(`footnote ${label(marker)}: popover showed ${JSON.stringify(shown)}`);
 		document.body.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, view: window}));
-		await pause(30);
+		// newsfoot removes it at the fade's end, or after 300 ms if the theme changed the fade.
+		for (let waited = 0; waited < 1000 && document.querySelector(".newsfoot-footnote-popover");
+			waited += 30) await pause(30);
 	}
 	return {failures, warnings};
 }
