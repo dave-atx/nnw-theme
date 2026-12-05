@@ -80,10 +80,13 @@ Images and video carry the feed's `width` and `height` when it gives both; a cap
 appears only when there is text for it. The audio caption joins the title (else the
 file name, linked to the audio file), duration, and size with ` · `, so a theme that
 styles caption text should style a link in it too. A YouTube channel enclosure becomes
-the iframe player. Enclosures already in the body are skipped, including a resized
-copy at another URL, the still of a YouTube video the body embeds, or a Substack cover
-image when the body has its own top image. Documents are never shown. A video uses the
-article's image, else its thumbnail, as its poster.
+the iframe player. Enclosures already in the body are skipped, including a resized,
+scaled, `_thumb` or `_preview`, or `@2x` copy at another URL, the still of a YouTube
+video the body embeds, or a Substack cover image when the body has its own top image.
+A site's placeholder image, which stands in for an article with none of its own, is
+never shown. Documents are never shown. A video uses the article's image, else its
+thumbnail, as its poster. When the article's image is a `_2x` or `@2x` copy of a body
+image, as xkcd's is, that body image gets it as its `srcset`.
 
 A template without `primary_media`, and a short untitled post, gets the article's image
 as the first image enclosure unless the body already shows it, even beside other
@@ -104,8 +107,9 @@ and an illegible caption.
 The `primary_media` macro places the article's main media, usually above the body: a
 video with the article image as its poster, else audio with the article image above
 it, else the article image. The image is the article's own, else the first image
-enclosure, else the thumbnail, unless it's Blogger's 72-pixel crop. Media already in the body is left out, and whatever
-appears here is left out of the enclosures. A short untitled post, such as a Mastodon
+enclosure, else the thumbnail, unless it's Blogger's 72-pixel crop. An image
+enclosure that's a resized copy of the article's image stands in for it. Media already
+in the body is left out, and whatever appears here is left out of the enclosures. A short untitled post, such as a Mastodon
 post, keeps its images in the enclosures, after the text. With nothing to show the
 macro is empty.
 
@@ -131,11 +135,15 @@ renders `template7.3.html` when it exists, and its older-NetNewsWire cases rende
 
 ## Pinned NetNewsWire
 
-The renderer pins NetNewsWire 7.3b9 for Mac (`mac-7.3b9`, commit
-`5fc54daa6a5c1372a7f74dfb5c11919559ce7b4b`), whose rendering files iOS 7.3 shares.
+The renderer pins NetNewsWire 7.4b2 for Mac (`mac-7.4b2`, commit
+`245e02797fa087bb00e0155b1b0d7263804aa7f9`), whose rendering files iOS 7.4 shares.
 Enclosure support starts with 7.3b3, 7.3b4 keeps the footnote popover inside the
 article column, 7.3b6 adds `primary_media` and `template7.3.html`, 7.3b8 adds
-`grayscaleIcon`, and 7.3b9 links an untitled audio caption's file name. It uses
+`grayscaleIcon`, and 7.3b9 links an untitled audio caption's file name. In 7.4b2,
+`core.css` hides an `.articleTitle` whose link is empty, so an untitled article leaves
+no gap where its title would be, and the footnote popover gets 1em corners and fades
+and settles in. A closing popover carries `is-closing` while it fades out; newsfoot
+removes it when the opacity transition ends, or after 300 ms. It uses
 upstream `core.css`, macOS and iOS page skeletons, and `main.js`, `main_mac.js`, `main_ios.js`, and `newsfoot.js`.
 These files ship inside the `nnw-theme` package, verified by SHA-256, so previews work
 offline. iPhone and iPad share the iOS skeleton. WebKit native

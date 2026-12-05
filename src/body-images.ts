@@ -1,6 +1,7 @@
-// NetNewsWire's search for a body's real images: RSParser's HTMLImageParser and
-// SignificantImageFilter, at the pinned commit. Enclosures and primary media use it to
-// spot a resized copy of an image the body already shows.
+// NetNewsWire's search for a body's real images: RSParser's HTMLImageParser,
+// SignificantImageFilter, and HTMLImageAttributeInserter, at the pinned commit.
+// Enclosures and primary media use it to spot a resized copy of an image the body
+// already shows.
 import { Parser } from "htmlparser2";
 
 const MINIMUM_DIMENSION = 64;
@@ -23,6 +24,10 @@ const BLOCKED_IMAGES: readonly HostAndPrefix[] = [
 	["s.w.org", "/images/core/emoji/"],
 	["s0.wp.com", "/i/blank.jpg"],
 	["stats.wordpress.com", "/"],
+];
+/** Hosts include their subdomains. Path prefixes are lowercase. */
+const PLACEHOLDER_IMAGES: readonly HostAndPrefix[] = [
+	["boston.com", "/wp-content/themes/bdc-2020/assets/images/feed-placeholder.png"],
 ];
 const SHARING_LINKS: readonly HostAndPrefix[] = [
 	["addtoany.com", "/"],
@@ -68,6 +73,12 @@ function parsed(value: string): URL | undefined {
 	}
 }
 
+/** SignificantImageFilter.isPlaceholder(urlString:): a site's stand-in for an article with no image of its own. */
+export function isPlaceholder(value: string): boolean {
+	const url = parsed(value);
+	return !!url && url.hostname !== "" && matches(url, PLACEHOLDER_IMAGES);
+}
+
 function hasSignificantDimensions(width?: number, height?: number): boolean {
 	if (width !== undefined && width < MINIMUM_DIMENSION) return false;
 	if (height !== undefined && height < MINIMUM_DIMENSION) return false;
@@ -100,7 +111,7 @@ function isBlockedURL(value: string): boolean {
 	) {
 		return true;
 	}
-	return matches(url, BLOCKED_IMAGES) || isGravatar(url);
+	return matches(url, BLOCKED_IMAGES) || isPlaceholder(value) || isGravatar(url);
 }
 
 function isSharingLink(value: string | undefined): boolean {
@@ -219,4 +230,48 @@ export function significantImageURLs(html: string, baseURL: string | undefined):
 	);
 	parser.end(html);
 	return [...found];
+}
+
+/**
+ * HTMLImageAttributeInserter.insertingAttributes(_:intoImagesWithSource:html:baseURL:):
+ * inserts attributes, already escaped and starting with a space, just past the tag name
+ * of each <img> whose src resolves to url. Skips images a web view may not load from
+ * src: those with srcset or data-canonical-src, and those inside <picture>.
+ */
+export function insertingImageAttributes(
+	attributes: string,
+	url: string,
+	html: string,
+	baseURL: string | undefined,
+): string {
+	const offsets: number[] = [];
+	let pictureDepth = 0;
+	const parser = new Parser(
+		{
+			onopentag(name, tagAttributes) {
+				if (name === "picture") {
+					pictureDepth += 1;
+					return;
+				}
+				if (pictureDepth > 0 || name !== "img") return;
+				if (tagAttributes.srcset !== undefined) return;
+				if (tagAttributes["data-canonical-src"] !== undefined) return;
+				if (resolved(tagAttributes.src, baseURL) === url) {
+					offsets.push(parser.startIndex + 1 + name.length);
+				}
+			},
+			onclosetag(name) {
+				if (name === "picture" && pictureDepth > 0) pictureDepth -= 1;
+			},
+		},
+		{ decodeEntities: true, lowerCaseTags: true, lowerCaseAttributeNames: true },
+	);
+	parser.end(html);
+	let result = "";
+	let copyStart = 0;
+	for (const offset of offsets) {
+		result += html.slice(copyStart, offset) + attributes;
+		copyStart = offset;
+	}
+	return result + html.slice(copyStart);
 }

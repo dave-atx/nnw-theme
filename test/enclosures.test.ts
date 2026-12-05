@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { significantImageURLs } from "../src/body-images.ts";
+import { insertingImageAttributes, significantImageURLs } from "../src/body-images.ts";
 import {
 	type Attachment,
+	addingHighResolutionSource,
 	articleMediaHTML,
 	bodyImageIdentities,
 	byteCount,
@@ -419,6 +420,83 @@ describe("primary media, as NetNewsWire's EnclosuresHTMLTests", () => {
 		);
 	});
 
+	// Boston.com via Feedbin on 2026-12-02: Feedbin's image is the page's og:image, a
+	// resized copy of the enclosure.
+	test("an enclosure that's a resized copy of the article image stands in for it", () => {
+		const imageLink =
+			"https://bdc2020.o0bc.com/wp-content/uploads/2026/12/School_Lunches_66852-6b10d0252704b-768x432.jpg";
+		const enclosure =
+			"https://www.boston.com/wp-content/uploads/2026/12/School_Lunches_66852-6b10d0252704b-850x638.jpg";
+		const media = placed({
+			imageLink,
+			attachments: [{ url: enclosure, mime_type: "image/jpeg", size_in_bytes: 88325 }],
+			body: "<p>Federal officials are proposing new requirements for school lunches.</p>",
+		});
+		assert.match(media.primaryMedia, /850x638/);
+		assert.doesNotMatch(media.primaryMedia, /768x432/);
+		assert.equal(media.enclosures, "");
+	});
+
+	// Boston.com via Feedbin on 2026-12-02: the og:image is WordPress's scaled copy of a
+	// large upload.
+	test("WordPress's scaled copy is the same image", () => {
+		const folder = "https://www.boston.com/wp-content/uploads/2026/11";
+		const enclosure = `${folder}/P6XAPG6ON7HAYE7E3SQUUDBCZM-6afc32a38c7d7-850x638.jpg`;
+		const media = placed({
+			imageLink: `${folder}/P6XAPG6ON7HAYE7E3SQUUDBCZM-6afc32a38c7d7-scaled.jpg`,
+			attachments: [{ url: enclosure, mime_type: "image/jpeg" }],
+			body: "<p>All 13 measles cases in Vermont are in Orleans County.</p>",
+		});
+		assert.match(media.primaryMedia, /850x638/);
+		assert.equal(media.enclosures, "");
+	});
+
+	// xkcd via Feedbin on 2026-12-02: Feedbin's image is the page's og:image, the comic's
+	// high-resolution copy.
+	test("a high-resolution copy of a body image becomes its srcset", () => {
+		const imageLink = "https://imgs.xkcd.com/comics/home_advice_2x.png";
+		const body = `<img src="https://imgs.xkcd.com/comics/home_advice.png" title="'Hi, I can recommend the sprinkler model.'" alt="'Hi.'" />`;
+		const media = placed({ imageLink, body });
+		assert.equal(media.primaryMedia, "");
+		assert.ok(
+			media.body.startsWith(
+				`<img srcset="${imageLink} 2x" src="https://imgs.xkcd.com/comics/home_advice.png"`,
+			),
+		);
+		assert.equal(
+			addingHighResolutionSource(body, "https://imgs.xkcd.com/comics/other_2x.png"),
+			body,
+		);
+		assert.equal(addingHighResolutionSource(body, undefined), body);
+		assert.equal(placed({ imageLink: "https://x.test/a.png", body }).body, body);
+	});
+
+	// Hardware & Co via Feedbin on 2026-12-02: Feedbin's image is the page's og:image, and
+	// the body has a crop of it.
+	test("the body's _thumb copy hides a _preview article image", () => {
+		const imageLink = "https://hardwareand.co/images/thumb/intel-core-logo_preview.webp";
+		const body = `<p><img style="float:left;margin-right:1rem;margin-bottom:1rem;width:10rem;height:10rem;" src="https://hardwareand.co/images/thumb/intel-core-logo_thumb.webp"/>Intel n'a encore rien dit sur Nova Lake.</p>`;
+		assert.equal(placed({ imageLink, body }).primaryMedia, "");
+	});
+
+	test("a site's placeholder image is never shown, nor its thumbnail", () => {
+		const placeholder =
+			"https://www.boston.com/wp-content/themes/bdc-2020/assets/images/feed-placeholder.png";
+		const body = "<p>No image of its own.</p>";
+		const media = placed({
+			imageLink: placeholder,
+			thumbnailLink: "https://x.test/crop.jpg",
+			attachments: [{ url: placeholder, mime_type: "image/png" }],
+			body,
+		});
+		assert.deepEqual(media, { primaryMedia: "", enclosures: "", body });
+		assert.equal(
+			articleMediaHTML({ attachments: [], imageLink: placeholder, title: "", body }, false)
+				.enclosures,
+			"",
+		);
+	});
+
 	test("a body that embeds the YouTube video hides the still", () => {
 		const imageLink = "https://substackcdn.com/image/youtube/w_728,c_limit/dQw4w9WgXcQ";
 		const body = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>';
@@ -455,6 +533,7 @@ describe("significantImageURLs", () => {
 				<a href="https://twitter.com/intent/tweet"><img src="https://x.test/g.jpg"></a>
 				<a href="mailto:a@x.test"><img src="https://x.test/h.jpg"></a>
 				<img src="https://secure.gravatar.com/avatar/abc">
+				<img src="https://www.boston.com/wp-content/themes/bdc-2020/assets/images/feed-placeholder.png">
 				<!-- <img src="https://x.test/i.jpg"> -->`),
 			[],
 		);
@@ -482,5 +561,35 @@ describe("significantImageURLs", () => {
 		]);
 		assert.deepEqual(urls('<img src="/a.jpg">'), []);
 		assert.deepEqual(urls('<img src="data:image/png;base64,AA">', "https://x.test/"), []);
+	});
+});
+
+describe("insertingImageAttributes, as HTMLImageAttributeInserter", () => {
+	const insert = (html: string, base?: string) =>
+		insertingImageAttributes(' data-x="1"', "https://x.test/a.png", html, base);
+
+	test("inserts after the tag name of each image loading the URL", () => {
+		assert.equal(
+			insert(
+				'<p><IMG src="https://x.test/a.png"><img src="https://x.test/b.png"><img src="/a.png">',
+			),
+			'<p><IMG data-x="1" src="https://x.test/a.png"><img src="https://x.test/b.png"><img src="/a.png">',
+		);
+		assert.equal(
+			insert('<img src="/a.png">', "https://x.test/post/"),
+			'<img data-x="1" src="/a.png">',
+		);
+	});
+
+	test("skips images whose src a web view may not load", () => {
+		const html =
+			'<img srcset="https://x.test/a.png 1x" src="https://x.test/a.png">' +
+			'<img data-canonical-src="https://x.test/c.png" src="https://x.test/a.png">' +
+			'<picture><source srcset="https://x.test/a.webp"><img src="https://x.test/a.png"></picture>';
+		assert.equal(insert(html), html);
+		assert.equal(
+			insert('<picture></picture><img src="https://x.test/a.png">'),
+			'<picture></picture><img data-x="1" src="https://x.test/a.png">',
+		);
 	});
 });
