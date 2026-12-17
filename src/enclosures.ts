@@ -553,8 +553,9 @@ function primaryMedia(
  * article image in the enclosures instead; only [[primary_media]] uses the thumbnail as
  * an image. Placeholder images are dropped, and a site's placeholder article image drops
  * the thumbnail too, since a sync service's thumbnail is its crop of the article image.
- * NetNewsWire also shows a Feedbin article's image instead of its image enclosures;
- * fixtures have no account, so that case doesn't apply.
+ * NetNewsWire also shows a Feedbin article's image instead of its image enclosures, and
+ * leaves the feed's images out of Reader View when the web page has its own; fixtures
+ * have no account or extracted article, so those cases don't apply.
  */
 export function articleMediaHTML(
 	article: ArticleMedia,

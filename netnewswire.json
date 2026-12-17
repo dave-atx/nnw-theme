@@ -1,6 +1,6 @@
 {
-	"release": "mac-7.4b2",
-	"commit": "245e02797fa087bb00e0155b1b0d7263804aa7f9",
+	"release": "mac-7.4",
+	"commit": "be825d8b00582ee4bfe471d65bdde9e4d3cff45c",
 	"files": [
 		{
 			"destination": "LICENSE",
@@ -25,7 +25,7 @@
 		{
 			"destination": "Shared/main.js",
 			"source": "Shared/Article Rendering/main.js",
-			"sha256": "6be65bcb16be38b686ddf8d96bca3b0d844eee2e138758842b247ab50503dcc4"
+			"sha256": "63a87bcbf73c87521e31c2092a57501318fc6317b4b03e474f894c85ba1e2a28"
 		},
 		{
 			"destination": "Shared/newsfoot.js",
