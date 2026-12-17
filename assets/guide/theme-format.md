@@ -135,15 +135,18 @@ renders `template7.3.html` when it exists, and its older-NetNewsWire cases rende
 
 ## Pinned NetNewsWire
 
-The renderer pins NetNewsWire 7.4b2 for Mac (`mac-7.4b2`, commit
-`245e02797fa087bb00e0155b1b0d7263804aa7f9`), whose rendering files iOS 7.4 shares.
+The renderer pins NetNewsWire 7.4 for Mac (`mac-7.4`, commit
+`be825d8b00582ee4bfe471d65bdde9e4d3cff45c`), whose rendering files iOS 7.4 shares.
 Enclosure support starts with 7.3b3, 7.3b4 keeps the footnote popover inside the
 article column, 7.3b6 adds `primary_media` and `template7.3.html`, 7.3b8 adds
 `grayscaleIcon`, and 7.3b9 links an untitled audio caption's file name. In 7.4b2,
 `core.css` hides an `.articleTitle` whose link is empty, so an untitled article leaves
 no gap where its title would be, and the footnote popover gets 1em corners and fades
 and settles in. A closing popover carries `is-closing` while it fades out; newsfoot
-removes it when the opacity transition ends, or after 300 ms. It uses
+removes it when the opacity transition ends, or after 300 ms. 7.4b6 takes `auto` out of
+an image's `sizes`, which WordPress adds to lazy-loaded images and WebKit drew at the
+wrong height. 7.4b5 leaves the feed's images out of Reader View when the web page has
+its own; previews don't show Reader View. The renderer uses
 upstream `core.css`, macOS and iOS page skeletons, and `main.js`, `main_mac.js`, `main_ios.js`, and `newsfoot.js`.
 These files ship inside the `nnw-theme` package, verified by SHA-256, so previews work
 offline. iPhone and iPad share the iOS skeleton. WebKit native

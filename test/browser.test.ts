@@ -292,6 +292,27 @@ ${enclosure("video", '<video controls width="16" height="9" style="width: 100%; 
 		]);
 	});
 
+	test("a lazy image with sizes=auto keeps its shape", async () => {
+		// WordPress adds sizes="auto, …", and WebKit then lays the image out 150px tall.
+		// NetNewsWire's own main.js takes the auto back out, from 7.4. The enclosure
+		// wrapper is there for the shape check.
+		const svg =
+			"data:image/svg+xml," +
+			encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"/>');
+		const body =
+			"<p>Readable article text that is comfortably longer than forty characters.</p>" +
+			'<div class="nnw-enclosures"><div class="nnw-enclosure nnw-enclosure-image">' +
+			`<img loading="lazy" sizes="auto, 100vw" src="${svg}" style="width: 100%; height: auto">` +
+			"</div></div>";
+		const root = temporaryDirectory();
+		writeFiles(root, {
+			"fixtures/lazy.toml": `title = "Lazy"\nbody = ${JSON.stringify(body)}\n`,
+		});
+		const targets = [new RenderTarget("lazy", "mac", "light")];
+		const results = await checkPages(renderSite(root, STARTER, targets), targets);
+		assert.deepEqual(results["lazy-mac-light"], []);
+	});
+
 	test("older NetNewsWire fails only a visible [[enclosures]]", async () => {
 		const article =
 			'<div class="articleBody"><p>Readable article text that is comfortably longer than forty characters.</p></div>';
