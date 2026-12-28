@@ -59,9 +59,10 @@ const TEMPLATE_KEYS = [
 	"text_size_class",
 	"body",
 ] as const;
-// macOS scales through text_size_class, iOS through the font-size macro. largeText
-// is the macOS default: an unset preference falls back to ArticleTextSize.large.
-export const DEFAULT_TEXT_SIZE_CLASS = "largeText";
+// macOS scales through text_size_class, iOS through the font-size macro. mediumText
+// is the macOS default: an unset preference falls back to ArticleTextSize.medium. It
+// was ArticleTextSize.large before 7.5b5.
+export const DEFAULT_TEXT_SIZE_CLASS = "mediumText";
 export const LARGE_TEXT_SIZE_CLASS = "xxLargeText";
 export const DEFAULT_DYNAMIC_TYPE_SIZE = 17.0;
 export const LARGE_DYNAMIC_TYPE_SIZE = 23.0;

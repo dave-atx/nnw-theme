@@ -12,6 +12,16 @@ images, media, or references to them. Small demonstrated assets may use data URL
 including spaces and capitalization. `CreatorHomePage` is an absolute HTTP(S) URL.
 The identifier and bundle name stay stable after the first release.
 
+`Name` and the bundle stem have to match because NetNewsWire shows both: 7.5 lists a
+theme by its `Name`, while earlier releases, and the prompt that asks to install it, use
+the bundle's name. Don't use the name of a theme that comes with NetNewsWire: Appanoose,
+Biblioteca, Default, Evergreen, Gray, Hyperlegible, NewsFax, Plum, Promenade, Sepia, Tiqoe
+Dark, or Verdana Revival. NetNewsWire shows its own theme and hides the installed one.
+`init` refuses those names, and `check` warns about them.
+
+The release ZIP can be at most 10 MB (10,000,000 bytes). NetNewsWire refuses to download
+a larger one, so `check` reports it as an error. Only large data URLs come near that.
+
 Two optional string keys fill in Finder's Get Info window, and NetNewsWire ignores
 both. `CFBundleShortVersionString` is the Version row, and `NSHumanReadableCopyright`
 is the Copyright row. Finder's window ignores `CFBundleGetInfoString`, which
@@ -36,7 +46,8 @@ fixtures.
 Article text scales through a different mechanism on each platform, and a theme must
 honor both. On macOS the app substitutes `text_size_class` in `template.html` with one
 of `smallText`, `mediumText`, `largeText`, `xLargeText`, or `xxLargeText`, and the
-theme's CSS supplies the sizes; an unset preference means `largeText`, not `mediumText`.
+theme's CSS supplies the sizes. An unset preference means `mediumText`, which previews
+use; it meant `largeText` before NetNewsWire 7.5b5, so look right at both.
 On iOS and iPadOS the app leaves `text_size_class` unsubstituted and replaces the
 `font-size` macro in the stylesheet with the reader's Dynamic Type body size instead.
 NetNewsWire emits the capital-L `xLargeText` and `xxLargeText` while its bundled themes
@@ -53,6 +64,23 @@ rewrites those too: a body containing `-->`, as every Reddit post does, closes t
 comment early and shows the rest of it as text. `check` fails on them. NetNewsWire's stylesheet also sets `font: -apple-system-body` at
 `:root`; a theme with its own typography should not, because that shorthand resets
 `font-family` and `line-height`.
+
+## Feed icon
+
+`avatar_src` is the feed's icon or the author's avatar. Give its image the id
+`nnwImageIcon`, and keep it out of any link:
+
+```html
+<img id="nnwImageIcon" class="nnw-nozoom" src="[[avatar_src]]" alt="">
+<a href="[[feed_link]]">[[feed_link_title]]</a>
+```
+
+NetNewsWire finds the image by that id. When the icon isn't downloaded yet, it shows a
+placeholder and swaps in the real one later. On iOS it also makes the icon a button that
+opens Feed Info, and a link around it would open on the same tap. The `nnw-nozoom` class
+keeps the icon out of the tap-to-zoom that iOS gives other images. `check` warns when the
+id is missing or the icon is in a link. A theme that doesn't show the icon needs none of
+this.
 
 ## Enclosures
 

@@ -6,6 +6,32 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { packagePath, ThemeError } from "./project.ts";
 
+/**
+ * The themes in NetNewsWire's own Themes folder. ArticleThemesManager looks there first,
+ * so an installed theme with the same bundle name never shows. Compare this list, and the
+ * one in assets/guide/theme-format.md, with upstream whenever the pin moves.
+ */
+const BUILT_IN_THEMES = [
+	"Appanoose",
+	"Biblioteca",
+	"Default",
+	"Evergreen",
+	"Gray",
+	"Hyperlegible",
+	"NewsFax",
+	"Plum",
+	"Promenade",
+	"Sepia",
+	"Tiqoe Dark",
+	"Verdana Revival",
+];
+
+/** The built-in theme with this name, ignoring case; undefined when there is none. */
+export function builtInTheme(name: string): string | undefined {
+	const wanted = name.trim().toLowerCase();
+	return BUILT_IN_THEMES.find((theme) => theme.toLowerCase() === wanted);
+}
+
 export interface PinnedFile {
 	destination: string;
 	source: string;

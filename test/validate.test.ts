@@ -133,6 +133,60 @@ describe("source validation", () => {
 		]);
 	});
 
+	test("a feed icon NetNewsWire can't find, or that is in a link, is a warning", () => {
+		const icon = '<img id="nnwImageIcon" src="[[avatar_src]]">';
+		const plain = '<img class="icon" src="[[avatar_src]]">';
+		const noId =
+			'shows the feed icon without id="nnwImageIcon", so NetNewsWire can\'t swap in an ' +
+			"icon that downloads late, or open Feed Info when it's tapped on iOS; add the id";
+		const linked =
+			"has the feed icon inside a link, so tapping it on iOS opens both Feed Info and the " +
+			"link; move the icon out of the link";
+		const cases: [string, string[]][] = [
+			["", []],
+			[icon, []],
+			[`<a href="[[feed_link]]">Feed</a>${icon}`, []],
+			[`<a name="top">${icon}</a>`, []],
+			[`${plain}${icon}`, []],
+			['<img src="data:image/gif;base64,R0lGODdh">', []],
+			[plain, [noId]],
+			[
+				`<a href="[[feed_link]]"><span>${plain}</span></a>`,
+				[`${noId} and move the icon out of its link`],
+			],
+			[`<a href="[[feed_link]]">${icon}</a>`, [linked]],
+		];
+		for (const [html, expected] of cases) {
+			const theme = makeTheme(temporaryDirectory());
+			writeFileSync(join(theme, "template.html"), `${html}[[body]]`);
+			const report = validateSource(theme);
+			assert.deepEqual(report.errors, [], html);
+			assert.deepEqual(
+				report.warnings,
+				expected.map((message) => `template.html ${message}`),
+				html,
+			);
+		}
+	});
+
+	test("checks the feed icon in template7.3.html too", () => {
+		const theme = makeTheme(temporaryDirectory());
+		writeFileSync(join(theme, "template7.3.html"), '<img src="[[avatar_src]]">[[body]]');
+		const { warnings } = validateSource(theme);
+		assert.equal(warnings.length, 1);
+		assert.ok(warnings[0]?.startsWith("template7.3.html shows the feed icon without id="));
+	});
+
+	test("a built-in theme's name is a warning, so a released theme can still pass", () => {
+		const named = (name: string) => validateSource(makeTheme(temporaryDirectory(), name));
+		const report = named("Evergreen");
+		assert.deepEqual(report.errors, []);
+		assert.deepEqual(report.warnings, [
+			"NetNewsWire has a built-in theme named Evergreen and shows that one instead of this theme",
+		]);
+		assert.deepEqual(named("Evergreen Plus").warnings, []);
+	});
+
 	test("a packaged grayscaleIcon of the wrong type is rejected", () => {
 		const theme = makeTheme(temporaryDirectory());
 		writeFileSync(
@@ -291,6 +345,14 @@ describe("archive validation", () => {
 		]);
 		const { errors } = validateArchive(content, "Reader.nnwtheme.zip");
 		assert.ok(errors.some((error) => error.includes("duplicate paths")));
+	});
+
+	test("rejects a ZIP larger than NetNewsWire will download", () => {
+		const tooLarge = "release asset is larger than 10 MB, the most NetNewsWire will download";
+		const errors = (size: number) =>
+			validateArchive(new Uint8Array(size), "Reader.nnwtheme.zip").errors;
+		assert.deepEqual(errors(10_000_001), [tooLarge]);
+		assert.ok(!errors(10_000_000).includes(tooLarge));
 	});
 
 	test("rejects something that is not a ZIP", () => {
