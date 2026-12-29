@@ -129,6 +129,17 @@ describe("init", () => {
 		assert.equal(run(root, ...INIT).status, 1, "a second init is refused");
 	});
 
+	test("refuses the name of a theme that comes with NetNewsWire", () => {
+		const root = template();
+		const result = run(root, "init", "--name", "evergreen", ...INIT.slice(3));
+		assert.equal(result.status, 1);
+		assert.match(
+			result.stderr,
+			/^error: NetNewsWire has a built-in theme named Evergreen; choose another name/,
+		);
+		assert.ok(existsSync(join(root, ".nnw-theme-uninitialized")), "init can be rerun");
+	});
+
 	test("adds every platform fixture when asked", () => {
 		const root = template();
 		const result = run(root, ...INIT, "--platform-fixtures", "yes");

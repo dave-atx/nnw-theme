@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node
 import { dirname, join } from "node:path";
 import { Parser } from "htmlparser2";
 import { GRAYSCALE_ICON_KEY as GRAYSCALE_ICON } from "./grayscale-icon.ts";
+import { builtInTheme } from "./netnewswire.ts";
 import { type PlistDict, PlistReal, parsePlist } from "./plist.ts";
 import {
 	PLACEHOLDER_MARKER,
@@ -15,7 +16,8 @@ import { pyRepr } from "./pyformat.ts";
 import { urlsplit } from "./urlparse.ts";
 import { readZip } from "./zip.ts";
 
-const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+// ArticleThemeDownloader.maximumThemeSize in NetNewsWire 7.1.4 and later.
+const MAX_ASSET_BYTES = 10_000_000;
 const MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
 const REQUIRED_PLIST_FIELDS = [
 	["ThemeIdentifier", "str"],
@@ -31,6 +33,8 @@ const OPTIONAL_THEME_FILE = /^(?:LICENSE|NOTICE)(?:\.[A-Za-z0-9-]+)?$/;
 const S_IFMT = 0o170000;
 const S_IFLNK = 0o120000;
 const MACRO = /\[\[[A-Za-z0-9_-]+\]\]/g;
+const FEED_ICON_MACRO = "[[avatar_src]]";
+const FEED_ICON_ID = "nnwImageIcon";
 
 export class ValidationReport {
 	errors: string[] = [];
@@ -78,6 +82,46 @@ function commentedMacros(template: string): string[] {
 		for (const macro of comment[0].matchAll(MACRO)) found.add(macro[0]);
 	}
 	return [...found];
+}
+
+/**
+ * NetNewsWire finds the feed icon by id. reloadArticleImage swaps in an icon that
+ * downloads after the article loads, and on iOS showFeedInspectorSetup makes the icon a
+ * button for Feed Info, which a link around it would follow on the same tap. A theme
+ * with either problem still loads and reads fine, so these are warnings.
+ */
+function checkFeedIcon(templateName: string, template: string, report: ValidationReport) {
+	const icons: { hasId: boolean; linked: boolean }[] = [];
+	const anchors: boolean[] = [];
+	const parser = new Parser({
+		onopentag(name, attributes) {
+			if (name === "a") anchors.push(attributes.href !== undefined);
+			if (name === "img" && attributes.src?.includes(FEED_ICON_MACRO)) {
+				icons.push({
+					hasId: attributes.id === FEED_ICON_ID,
+					linked: anchors.includes(true),
+				});
+			}
+		},
+		onclosetag(name) {
+			if (name === "a") anchors.pop();
+		},
+	});
+	parser.end(template);
+	const icon = icons.find(({ hasId }) => hasId) ?? icons[0];
+	if (!icon) return;
+	if (!icon.hasId) {
+		report.warnings.push(
+			`${templateName} shows the feed icon without id="${FEED_ICON_ID}", so NetNewsWire ` +
+				"can't swap in an icon that downloads late, or open Feed Info when it's tapped " +
+				`on iOS; add the id${icon.linked ? " and move the icon out of its link" : ""}`,
+		);
+	} else if (icon.linked) {
+		report.warnings.push(
+			`${templateName} has the feed icon inside a link, so tapping it on iOS opens both ` +
+				"Feed Info and the link; move the icon out of the link",
+		);
+	}
 }
 
 function isRemote(value: string): boolean {
@@ -176,6 +220,13 @@ export function validateSource(
 	if (!SAFE_BUNDLE_NAME.test(stem) || stem === "." || stem === "..") {
 		report.errors.push("theme bundle name contains path-unsafe characters");
 	}
+	// Only a warning: a released theme can't change its bundle name, and NetNewsWire can
+	// add a built-in theme with the same name later.
+	if (builtInTheme(stem) === stem) {
+		report.warnings.push(
+			`NetNewsWire has a built-in theme named ${stem} and shows that one instead of this theme`,
+		);
+	}
 	if (existsSync(join(dirname(theme), PLACEHOLDER_MARKER))) {
 		report.errors.push("run `npx nnw-theme@2 init` before packaging this theme");
 	}
@@ -219,6 +270,7 @@ export function validateSource(
 						"write macro names without double brackets",
 				);
 			}
+			checkFeedIcon(templateName, template, report);
 			const references = resourceReferences(template);
 			if (/<style\b[^>]*>[\s\S]*?@import\s/i.test(template)) {
 				report.errors.push(`CSS @import is not allowed in ${templateName}`);
@@ -285,7 +337,9 @@ export function validateArchive(content: Uint8Array, assetName: string): Validat
 		return report;
 	}
 	if (content.length > MAX_ASSET_BYTES) {
-		report.errors.push("release asset exceeds the 25 MiB compressed limit");
+		report.errors.push(
+			"release asset is larger than 10 MB, the most NetNewsWire will download",
+		);
 		return report;
 	}
 	try {

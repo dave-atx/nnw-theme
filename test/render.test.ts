@@ -603,9 +603,9 @@ describe("text scaling", () => {
 		);
 	});
 
-	test("text_size_class is macOS only and defaults to large", () => {
-		// An unset macOS preference falls back to ArticleTextSize.large, not medium.
-		assert.equal(DEFAULT_TEXT_SIZE_CLASS, "largeText");
+	test("text_size_class is macOS only and defaults to medium", () => {
+		// An unset macOS preference falls back to ArticleTextSize.medium since 7.5b5.
+		assert.equal(DEFAULT_TEXT_SIZE_CLASS, "mediumText");
 		assert.ok(render(target("mac")).includes(`class="articleBody ${DEFAULT_TEXT_SIZE_CLASS}"`));
 		assert.ok(
 			render(target("mac", true)).includes(`class="articleBody ${LARGE_TEXT_SIZE_CLASS}"`),

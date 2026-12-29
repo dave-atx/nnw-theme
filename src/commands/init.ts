@@ -5,6 +5,7 @@ import { setupWebkit } from "../browser.ts";
 import { CATALOG_FIXTURE_NAMES } from "../commands.ts";
 import { interactive, promptConfirm, promptText } from "../interactive.ts";
 import type { Args } from "../main.ts";
+import { builtInTheme } from "../netnewswire.ts";
 import {
 	findRoot,
 	findTheme,
@@ -132,6 +133,12 @@ export default async function init({ values }: Args): Promise<void> {
 	}
 	const githubUser = flag("github-user") || repo.owner?.login || undefined;
 	const name = await ask(flag("name"), "name", "Theme name", "Quiet Reader");
+	const builtIn = builtInTheme(name);
+	if (builtIn) {
+		throw new ThemeError(
+			`NetNewsWire has a built-in theme named ${builtIn}; choose another name`,
+		);
+	}
 	const creator = await ask(flag("creator"), "creator", "Your name", "Theme Author");
 	const homepage = absoluteHomepage(
 		await ask(
