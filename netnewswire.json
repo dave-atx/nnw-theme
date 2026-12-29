@@ -1,6 +1,6 @@
 {
-	"release": "mac-7.4",
-	"commit": "be825d8b00582ee4bfe471d65bdde9e4d3cff45c",
+	"release": "mac-7.5b6",
+	"commit": "f48e7e472f7f5a8b4f7d611b1aba8f71634d4646",
 	"files": [
 		{
 			"destination": "LICENSE",
@@ -20,12 +20,12 @@
 		{
 			"destination": "Shared/core.css",
 			"source": "Shared/Article Rendering/core.css",
-			"sha256": "1ef095df4fba89d5003b9281d4be3868a1a174c4506d3d81b9ae298dc9d95314"
+			"sha256": "c816dd630b334d3e5cf4a622c484185d680b3959995ecdf77432f076f2fd2825"
 		},
 		{
 			"destination": "Shared/main.js",
 			"source": "Shared/Article Rendering/main.js",
-			"sha256": "63a87bcbf73c87521e31c2092a57501318fc6317b4b03e474f894c85ba1e2a28"
+			"sha256": "7550cbe0a73b22641861ab131624635a87cdfdadb78de7497b62f532c73df007"
 		},
 		{
 			"destination": "Shared/newsfoot.js",

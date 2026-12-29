@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { webkit as browserType } from "playwright-core";
 import {
 	checkPages,
 	failures,
@@ -311,6 +313,43 @@ ${enclosure("video", '<video controls width="16" height="9" style="width: 100%; 
 		const targets = [new RenderTarget("lazy", "mac", "light")];
 		const results = await checkPages(renderSite(root, STARTER, targets), targets);
 		assert.deepEqual(results["lazy-mac-light"], []);
+	});
+
+	test("an SVG in a link is icon-sized, and a large one stays in the column", async () => {
+		// NetNewsWire's own main.js and core.css do both, from 7.5b6. Without them the icon
+		// fills the column and the large SVG runs out of it.
+		const body =
+			"<p>Readable article text that is comfortably longer than forty characters.</p>" +
+			'<p><a href="#"><svg id="icon" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg> Go</a></p>' +
+			'<svg id="large" viewBox="0 0 2 1" width="4000" height="2000"><path d="M0 0h2v1H0z"/></svg>';
+		const root = temporaryDirectory();
+		writeFiles(root, {
+			"fixtures/svg.toml": `title = "SVG"\nbody = ${JSON.stringify(body)}\n`,
+		});
+		const target = new RenderTarget("svg", "mac", "light");
+		const site = renderSite(root, STARTER, [target]);
+		const browser = await browserType.launch();
+		try {
+			const page = await browser.newPage();
+			await page.goto(pathToFileURL(join(site, "pages", "svg-mac-light.html")).href);
+			const sizes = await page.evaluate(() => {
+				const size = (selector: string) => {
+					const { width, height } = (
+						document.querySelector(selector) as Element
+					).getBoundingClientRect();
+					return { width, height };
+				};
+				return { icon: size("#icon"), large: size("#large"), column: size(".articleBody") };
+			});
+			assert.ok(sizes.icon.width > 0 && sizes.icon.width < 40, JSON.stringify(sizes));
+			assert.ok(sizes.large.width <= sizes.column.width, JSON.stringify(sizes));
+			assert.ok(
+				Math.abs(sizes.large.width / sizes.large.height - 2) < 0.05,
+				JSON.stringify(sizes),
+			);
+		} finally {
+			await browser.close();
+		}
 	});
 
 	test("older NetNewsWire fails only a visible [[enclosures]]", async () => {
