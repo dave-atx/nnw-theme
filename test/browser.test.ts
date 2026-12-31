@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -347,6 +347,40 @@ ${enclosure("video", '<video controls width="16" height="9" style="width: 100%; 
 				Math.abs(sizes.large.width / sizes.large.height - 2) < 0.05,
 				JSON.stringify(sizes),
 			);
+		} finally {
+			await browser.close();
+		}
+	});
+
+	test("a hovered link shows a tooltip only when the theme asks for one", async () => {
+		const root = temporaryDirectory();
+		const theme = join(root, "Starter.nnwtheme");
+		cpSync(STARTER, theme, { recursive: true });
+		const body =
+			'<p><a id="link" href="https://example.org/a/page">A link</a> in the text.</p>';
+		writeFiles(root, {
+			"fixtures/link.toml": `title = "Link"\nbody = ${JSON.stringify(body)}\n`,
+		});
+		const target = new RenderTarget("link", "mac", "light");
+		const plist = join(theme, "Info.plist");
+		const original = readFileSync(plist, "utf8");
+		const browser = await browserType.launch();
+		try {
+			for (const enabled of [true, false]) {
+				const key = `<key>showLinkTooltips</key><${enabled}/>\n</dict>`;
+				writeFileSync(plist, original.replace("</dict>", key));
+				const site = renderSite(root, theme, [target]);
+				const page = await browser.newPage();
+				await page.goto(pathToFileURL(join(site, "pages", "link-mac-light.html")).href);
+				await page.hover("#link");
+				if (enabled) {
+					await page.waitForSelector(".nnw-link-tooltip.visible");
+					assert.equal(await page.textContent(".nnw-link-tooltip"), "example.org/a/page");
+				} else {
+					assert.equal(await page.locator(".nnw-link-tooltip").count(), 0);
+				}
+				await page.close();
+			}
 		} finally {
 			await browser.close();
 		}

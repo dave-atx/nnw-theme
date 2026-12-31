@@ -21,8 +21,10 @@ import {
 import { GRAYSCALE_ICON_KEY, grayscaleIcon } from "./grayscale-icon.ts";
 import { renderingInputs } from "./netnewswire.ts";
 import {
+	EXTERNAL_LINK_HOST_MACRO,
 	type Fixture,
 	fixturePath,
+	LINK_TOOLTIPS_KEY,
 	readFixture,
 	readPlist,
 	repositoryFixtures,
@@ -152,8 +154,8 @@ const SCENARIOS: readonly [string, string, string][] = [
 		"older-netnewswire",
 		"Older NetNewsWire",
 		"The article fixture as NetNewsWire releases before enclosures and primary media " +
-			"render it: template.html, with [[enclosures]] and [[primary_media]] left as " +
-			"literal text, which must not show.",
+			"render it: template.html, with [[enclosures]], [[primary_media]], and " +
+			"[[external_link_host]] left as literal text, which must not show.",
 	],
 	[
 		"article-javascript-off",
@@ -364,7 +366,9 @@ export function checkTargets(
 export function rendersDifferentlyWhenOlder(theme: string): boolean {
 	if (existsSync(join(theme, TEMPLATE_7_3_FILE))) return true;
 	const template = read(join(theme, "template.html"));
-	return ["[[enclosures]]", "[[primary_media]]"].some((macro) => template.includes(macro));
+	return ["[[enclosures]]", "[[primary_media]]", EXTERNAL_LINK_HOST_MACRO].some((macro) =>
+		template.includes(macro),
+	);
 }
 
 /** The template NetNewsWire reads: 7.3 prefers template7.3.html, older releases can't. */
@@ -550,6 +554,11 @@ export function offlineEnclosures(html: string, media?: string): string {
 	);
 }
 
+/** ArticleRenderer's external_link_host: the link without its scheme, up to the first slash. */
+function externalLinkHost(link: string): string {
+	return link.replace(/^https?:\/\//i, "").split("/", 1)[0] ?? "";
+}
+
 function fixtureMapping(
 	fixture: Fixture,
 	target: RenderTarget,
@@ -567,6 +576,7 @@ function fixtureMapping(
 	mapping.body = offlineMedia(body, media);
 	// NetNewsWire before these macros ignores attachments and leaves them literal.
 	if (!target.olderNetNewsWire) {
+		mapping.external_link_host = externalLinkHost(mapping.external_link ?? "");
 		const name = `fixtures/${target.fixture}.toml`;
 		const articleMedia = articleMediaHTML(
 			{
@@ -603,11 +613,11 @@ function fixtureMapping(
 	return mapping;
 }
 
-/** Whether NetNewsWire shows this theme's feed icon in grayscale; check reports a bad key. */
-function usesGrayscaleIcon(theme: string): boolean {
+/** Whether the theme sets an optional Info.plist key to <true/>; check reports a bad one. */
+function plistFlag(theme: string, key: string): boolean {
 	if (!existsSync(join(theme, "Info.plist"))) return false;
 	try {
-		return readPlist(theme)[GRAYSCALE_ICON_KEY] === true;
+		return readPlist(theme)[key] === true;
 	} catch {
 		return false;
 	}
@@ -739,7 +749,7 @@ export function renderPage(
 	const template = themeTemplate(theme, target);
 	let body = substitute(
 		template,
-		fixtureMapping(fixture, target, template, media, usesGrayscaleIcon(theme)),
+		fixtureMapping(fixture, target, template, media, plistFlag(theme, GRAYSCALE_ICON_KEY)),
 	);
 	if (!target.themeScripts) body = removeScripts(body);
 	let page = substitute(skeleton, {
@@ -748,6 +758,8 @@ export function renderPage(
 		body,
 		baseURL: pageBaseURL(fixture, target),
 		windowScrollY: "0",
+		// Only the Mac page has this macro.
+		showLinkTooltips: String(!target.olderNetNewsWire && plistFlag(theme, LINK_TOOLTIPS_KEY)),
 	});
 	page = injectScripts(page, snapshot, target.platform);
 	const csp =

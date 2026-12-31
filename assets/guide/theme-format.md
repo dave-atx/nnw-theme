@@ -28,7 +28,7 @@ is the Copyright row. Finder's window ignores `CFBundleGetInfoString`, which
 `nnw-theme` 2.6.0 wrote; `bump` moves it to `CFBundleShortVersionString`. `init` writes both. `bump` keeps the
 version current and adds a missing copyright from `CreatorName` and the current year.
 
-One optional Boolean key changes the article view. With `grayscaleIcon` set to
+Two optional Boolean keys change the article view. With `grayscaleIcon` set to
 `<true/>`, NetNewsWire 7.3b8 and later show the feed icon or author avatar in
 `avatar_src` in grayscale; article images stay in color. The template and CSS don't
 change, and older releases ignore the key. Spell it exactly, with a lowercase `g`:
@@ -36,6 +36,9 @@ NetNewsWire can't load a theme whose `grayscaleIcon` is a string or a number, wh
 `check` reports as an error, and it ignores `GrayscaleIcon`, which `check` warns
 about. Previews make the icon gray the same way. Readers can also turn on Grayscale
 icons in NetNewsWire's settings, so a theme's icon can be gray even without the key.
+
+A second one, `showLinkTooltips`, is covered under Link tooltips. `check` treats a wrong
+type or a misspelling of it the same way.
 
 NetNewsWire performs two single-pass substitutions. First, article values replace
 macros in `template.html`; then that body and combined core/theme CSS enter a platform
@@ -81,6 +84,37 @@ opens Feed Info, and a link around it would open on the same tap. The `nnw-nozoo
 keeps the icon out of the tap-to-zoom that iOS gives other images. `check` warns when the
 id is missing or the icon is in a link. A theme that doesn't show the icon needs none of
 this.
+
+## External link
+
+`external_link` is the page a link post points to, and it's empty when the article has
+none. For its text, `external_link_stripped` is the whole link without `https://`.
+`external_link_host` is just the host, such as `example.com`, and needs NetNewsWire 7.5b7.
+Older releases show that macro as text, and `template7.3.html` doesn't avoid it, because
+7.3 and 7.4 read that file too. `check` warns about it in either template, and fails when
+it shows as text in the older-NetNewsWire cases, which render `template.html`. Use
+`external_link_stripped` in a theme that supports those releases. Fixtures need no new key:
+previews take the host from `external_link`.
+
+## Link tooltips
+
+With `showLinkTooltips` set to `<true/>` in `Info.plist`, NetNewsWire 7.5b7 and later for
+Mac show a hovered link's URL in a tooltip next to the link, and the status bar and link
+overlay stop showing it. Older releases and iOS ignore the key. The tooltip has light and
+dark looks of its own, so the key is all a theme needs. To change them, set any of these
+in `:root`, and again inside `@media (prefers-color-scheme: dark)` for a different value
+there:
+
+- `--link-tooltip-host-color`: the host's text color.
+- `--link-tooltip-color`: the text color of the rest of the URL.
+- `--link-tooltip-background`: a color or gradient.
+- `--link-tooltip-edge-color`: the thin outline.
+- `--link-tooltip-shadow`: a `box-shadow` value.
+
+For the font, padding, or corners, style `.nnw-link-tooltip` and, inside it,
+`.nnw-link-tooltip-host`. Leave `position`, `top`, `left`, `max-width`, `opacity`,
+`visibility`, and `transition` alone, since NetNewsWire uses them. Hover over a link in a
+Mac preview to see the tooltip; screenshots don't show it.
 
 ## Enclosures
 
@@ -163,8 +197,8 @@ renders `template7.3.html` when it exists, and its older-NetNewsWire cases rende
 
 ## Pinned NetNewsWire
 
-The renderer pins NetNewsWire 7.5b6 for Mac (`mac-7.5b6`, commit
-`f48e7e472f7f5a8b4f7d611b1aba8f71634d4646`), whose rendering files iOS 7.5 shares.
+The renderer pins NetNewsWire 7.5b7 for Mac (`mac-7.5b7`, commit
+`4da5915b9f0dc1b65fe2a9736346c2f797596956`), whose rendering files iOS 7.5 shares.
 Enclosure support starts with 7.3b3, 7.3b4 keeps the footnote popover inside the
 article column, 7.3b6 adds `primary_media` and `template7.3.html`, 7.3b8 adds
 `grayscaleIcon`, and 7.3b9 links an untitled audio caption's file name. In 7.4b2,
@@ -178,7 +212,8 @@ its own; previews don't show Reader View. 7.5b6 draws an SVG in a link or button
 1.25em icon, with the class `nnw-icon`, when it has no width or height; keeps other SVGs in
 the body inside the column; removes an image's inline `transform`; and hides more of the
 sharing links that feeds include. 7.5b6 also has fixes for NASA's and Scripting News's
-feeds, which previews leave out. The renderer uses
+feeds, which previews leave out. 7.5b7 adds link tooltips and `external_link_host`. The
+renderer uses
 upstream `core.css`, macOS and iOS page skeletons, and `main.js`, `main_mac.js`, `main_ios.js`, and `newsfoot.js`.
 These files ship inside the `nnw-theme` package, verified by SHA-256, so previews work
 offline. iPhone and iPad share the iOS skeleton. WebKit native
