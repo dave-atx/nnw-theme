@@ -8,7 +8,12 @@ import { createServer, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, sep } from "node:path";
 import type { Browser } from "playwright-core";
-import { type FootnoteExpectations, packagePath, ThemeError } from "./project.ts";
+import {
+	EXTERNAL_LINK_HOST_MACRO,
+	type FootnoteExpectations,
+	packagePath,
+	ThemeError,
+} from "./project.ts";
 import { pyReprList } from "./pyformat.ts";
 import type { RenderTarget } from "./render.ts";
 
@@ -20,6 +25,7 @@ const NEWER_MACROS: Record<string, string> = {
 		"without enclosure support; hide its element when it holds no .nnw-enclosures",
 	"[[primary_media]]":
 		"before 7.3b6; hide its element when it holds no .nnw-primary-media, or use it only in template7.3.html",
+	[EXTERNAL_LINK_HOST_MACRO]: "before 7.5b7; use [[external_link_stripped]] instead",
 };
 const LIVE_RELOAD = readFileSync(packagePath("assets", "live-reload.js"), "utf8");
 const NOT_INSTALLED = "WebKit is not installed; run `npx nnw-theme@2 setup`";

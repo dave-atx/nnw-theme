@@ -8,6 +8,10 @@ import { buildPlist, type PlistDict, parsePlist } from "./plist.ts";
 export const REQUIRED_THEME_FILES = ["Info.plist", "template.html", "stylesheet.css"] as const;
 /** NetNewsWire 7.3 reads this instead of template.html; older releases ignore it. */
 export const TEMPLATE_7_3_FILE = "template7.3.html";
+/** The Info.plist key that shows a hovered link's URL in a tooltip, on the Mac. */
+export const LINK_TOOLTIPS_KEY = "showLinkTooltips";
+/** The external link's host. NetNewsWire before 7.5b7 leaves it as text in either template. */
+export const EXTERNAL_LINK_HOST_MACRO = "[[external_link_host]]";
 export const PLACEHOLDER_MARKER = ".nnw-theme-uninitialized";
 export const IDENTITY_START = "<!-- nnw-theme-identity:start -->";
 export const IDENTITY_END = "<!-- nnw-theme-identity:end -->";

@@ -133,6 +133,40 @@ describe("source validation", () => {
 		]);
 	});
 
+	test("showLinkTooltips is checked like grayscaleIcon", () => {
+		const check = (extra: Record<string, boolean | string>) => {
+			const theme = makeTheme(temporaryDirectory());
+			writeFileSync(join(theme, "Info.plist"), buildPlist({ ...metadata(), ...extra }));
+			const { errors, warnings } = validateSource(theme);
+			return { errors, warnings };
+		};
+		assert.deepEqual(check({ showLinkTooltips: true }), { errors: [], warnings: [] });
+		assert.deepEqual(check({ showLinkTooltips: "true" }).errors, [
+			"Info.plist showLinkTooltips must be <true/> or <false/>; " +
+				"NetNewsWire can't load a theme where it is any other type",
+		]);
+		assert.deepEqual(check({ ShowLinkTooltip: true }), {
+			errors: [],
+			warnings: [
+				"Info.plist key ShowLinkTooltip is not showLinkTooltips, so NetNewsWire ignores it",
+			],
+		});
+	});
+
+	test("[[external_link_host]] is a warning in either template", () => {
+		const template = '<main class="articleBody">[[external_link_host]][[body]]</main>';
+		for (const name of ["template.html", "template7.3.html"]) {
+			const theme = makeTheme(temporaryDirectory());
+			writeFileSync(join(theme, name), template);
+			const report = validateSource(theme);
+			assert.deepEqual(report.errors, []);
+			assert.deepEqual(report.warnings, [
+				`${name} uses [[external_link_host]], which NetNewsWire releases before 7.5b7 ` +
+					"show as text; use [[external_link_stripped]] to support them",
+			]);
+		}
+	});
+
 	test("a feed icon NetNewsWire can't find, or that is in a link, is a warning", () => {
 		const icon = '<img id="nnwImageIcon" src="[[avatar_src]]">';
 		const plain = '<img class="icon" src="[[avatar_src]]">';

@@ -1,6 +1,6 @@
 {
-	"release": "mac-7.5b6",
-	"commit": "f48e7e472f7f5a8b4f7d611b1aba8f71634d4646",
+	"release": "mac-7.5b7",
+	"commit": "4da5915b9f0dc1b65fe2a9736346c2f797596956",
 	"files": [
 		{
 			"destination": "LICENSE",
@@ -10,17 +10,17 @@
 		{
 			"destination": "Mac/main_mac.js",
 			"source": "Mac/MainWindow/Detail/main_mac.js",
-			"sha256": "51c8812b9063d70aeb9a163a224bc83954f127dfb78736b2016d6572dd9ab63f"
+			"sha256": "177c008ec37efb2378f1314d1eb428576ba56b2a069f8c8aa0ba66e1d0262236"
 		},
 		{
 			"destination": "Mac/page.html",
 			"source": "Mac/MainWindow/Detail/page.html",
-			"sha256": "51518b58d5b320355b7e4dbf76484ba27ebf81946e963cb25f0c9821e0c9804b"
+			"sha256": "6514b96980ca9366bec2017ae02271619ccdbc2b1758c8e09d0eebd2eab52af2"
 		},
 		{
 			"destination": "Shared/core.css",
 			"source": "Shared/Article Rendering/core.css",
-			"sha256": "c816dd630b334d3e5cf4a622c484185d680b3959995ecdf77432f076f2fd2825"
+			"sha256": "6bf3bc50582f34bda186ebbc26dd4383b991e7d57efa05bfe7c5ddab4991dac1"
 		},
 		{
 			"destination": "Shared/main.js",

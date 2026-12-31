@@ -546,6 +546,27 @@ describe("render", () => {
 		}
 	});
 
+	test("external_link_host is the external link's host, and older NetNewsWire leaves it", () => {
+		const snapshot = makeSnapshot(temporaryDirectory());
+		const theme = temporaryDirectory();
+		writeFiles(theme, {
+			"stylesheet.css": "",
+			"template.html": "<p>[[external_link_host]]</p>",
+		});
+		const host = (external_link: string, olderNetNewsWire = false) =>
+			renderPage(
+				theme,
+				{ external_link },
+				new RenderTarget("article", "mac", "light", { olderNetNewsWire }),
+				snapshot,
+			).match(/<p>(.*?)<\/p>/)?.[1];
+		assert.equal(host("https://example.org/articles/1"), "example.org");
+		assert.equal(host("HTTP://example.org"), "example.org");
+		assert.equal(host(""), "");
+		assert.equal(host("https://example.org/", true), "[[external_link_host]]");
+		assert.ok(rendersDifferentlyWhenOlder(theme));
+	});
+
 	test("theme scripts can be removed without removing NetNewsWire's scripts", () => {
 		const directory = temporaryDirectory();
 		const theme = join(directory, "Test.nnwtheme");
