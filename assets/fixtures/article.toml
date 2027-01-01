@@ -1,8 +1,5 @@
 title = "A Walk Through the Quiet City"
 preferred_link = "https://example.org/articles/quiet-city"
-external_link = "https://example.org/articles/quiet-city"
-external_link_label = "Read on Example Journal"
-external_link_stripped = "example.org"
 feed_link = "https://example.org/"
 feed_link_title = "Example Journal"
 byline = "Mara Bell"

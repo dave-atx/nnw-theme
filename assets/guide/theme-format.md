@@ -87,14 +87,18 @@ this.
 
 ## External link
 
-`external_link` is the page a link post points to, and it's empty when the article has
-none. For its text, `external_link_stripped` is the whole link without `https://`.
-`external_link_host` is just the host, such as `example.com`, and needs NetNewsWire 7.5b7.
-Older releases show that macro as text, and `template7.3.html` doesn't avoid it, because
-7.3 and 7.4 read that file too. `check` warns about it in either template, and fails when
-it shows as text in the older-NetNewsWire cases, which render `template.html`. Use
-`external_link_stripped` in a theme that supports those releases. Fixtures need no new key:
-previews take the host from `external_link`.
+`external_link` is the page a link post points to. It's empty when the article has none, or
+when it's the same as `preferred_link`, and then so are the other external link macros.
+`external_link_label` is NetNewsWire's own text, "Link:" in English. For the link's text,
+`external_link_stripped` is the whole link without `https://`. `external_link_host` is just
+the host, such as `example.com`, and needs NetNewsWire 7.5b7. Older releases show that macro
+as text, and `template7.3.html` doesn't avoid it, because 7.3 and 7.4 read that file too.
+`check` warns about it in either template, and fails when it shows as text in the
+older-NetNewsWire cases, which render `template.html`. Use `external_link_stripped` in a
+theme that supports those releases.
+
+A fixture sets only `external_link`. Previews make the other three macros from it, as
+NetNewsWire does, and ignore a fixture's own values for them.
 
 ## Link tooltips
 
