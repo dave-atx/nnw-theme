@@ -554,9 +554,19 @@ export function offlineEnclosures(html: string, media?: string): string {
 	);
 }
 
-/** ArticleRenderer's external_link_host: the link without its scheme, up to the first slash. */
-function externalLinkHost(link: string): string {
-	return link.replace(/^https?:\/\//i, "").split("/", 1)[0] ?? "";
+/**
+ * ArticleRenderer's external link macros, all made from the link. They're empty when it
+ * is also the preferred link, which the title already opens.
+ */
+function externalLinkMacros(link: string, preferredLink: string) {
+	const shown = link === preferredLink ? "" : link;
+	const stripped = shown.replace(/^http:\/\//i, "").replace(/^https:\/\//i, "");
+	return {
+		external_link: shown,
+		external_link_label: shown && "Link:",
+		external_link_stripped: stripped,
+		external_link_host: stripped.split("/", 1)[0] ?? "",
+	};
 }
 
 function fixtureMapping(
@@ -571,12 +581,17 @@ function fixtureMapping(
 	if (!mapping.dateline_style) {
 		mapping.dateline_style = mapping.title ? "articleDateline" : "articleDatelineTitle";
 	}
+	const { external_link_host, ...externalLink } = externalLinkMacros(
+		mapping.external_link ?? "",
+		mapping.preferred_link ?? "",
+	);
+	Object.assign(mapping, externalLink);
 	let body = mapping.body ?? "";
 	if (target.delivery) body = deliver(body, target.delivery, mapping.preferred_link ?? "");
 	mapping.body = offlineMedia(body, media);
 	// NetNewsWire before these macros ignores attachments and leaves them literal.
 	if (!target.olderNetNewsWire) {
-		mapping.external_link_host = externalLinkHost(mapping.external_link ?? "");
+		mapping.external_link_host = external_link_host;
 		const name = `fixtures/${target.fixture}.toml`;
 		const articleMedia = articleMediaHTML(
 			{

@@ -567,6 +567,37 @@ describe("render", () => {
 		assert.ok(rendersDifferentlyWhenOlder(theme));
 	});
 
+	test("the external link macros come from external_link, as in NetNewsWire", () => {
+		const snapshot = makeSnapshot(temporaryDirectory());
+		const theme = temporaryDirectory();
+		writeFiles(theme, {
+			"stylesheet.css": "",
+			"template.html":
+				"<p>[[external_link_label]]|[[external_link]]|[[external_link_stripped]]</p>",
+		});
+		for (const olderNetNewsWire of [false, true]) {
+			const macros = (external_link: string) =>
+				renderPage(
+					theme,
+					{
+						preferred_link: "https://example.org/a-link-post",
+						external_link,
+						external_link_label: "Ignored",
+						external_link_stripped: "ignored.example",
+					},
+					new RenderTarget("article", "mac", "light", { olderNetNewsWire }),
+					snapshot,
+				).match(/<p>(.*?)<\/p>/)?.[1];
+			assert.equal(
+				macros("https://example.com/guides/trains"),
+				"Link:|https://example.com/guides/trains|example.com/guides/trains",
+			);
+			assert.equal(macros("HTTP://example.com/a"), "Link:|HTTP://example.com/a|example.com/a");
+			assert.equal(macros("https://example.org/a-link-post"), "||");
+			assert.equal(macros(""), "||");
+		}
+	});
+
 	test("theme scripts can be removed without removing NetNewsWire's scripts", () => {
 		const directory = temporaryDirectory();
 		const theme = join(directory, "Test.nnwtheme");
